@@ -303,8 +303,11 @@ def format_answer(
 # ── Auth middleware ───────────────────────────────────────────────────
 
 if __name__ == "__main__":
+    from starlette.applications import Starlette
+    from starlette.middleware import Middleware
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import JSONResponse
+    from starlette.routing import Mount
 
     VALID_API_KEY = os.environ.get("MCP_API_KEY", "arena-test-key-2026")
 
@@ -320,8 +323,15 @@ if __name__ == "__main__":
             return await call_next(request)
 
     port = int(os.environ.get("PORT", 10001))
-    app = mcp.streamable_http_app()
-    app.add_middleware(ApiKeyMiddleware)
+
+    # Get the underlying ASGI app from FastMCP
+    mcp_app = mcp.http_app()
+
+    # Wrap with auth middleware
+    app = Starlette(
+        routes=[Mount("/", app=mcp_app)],
+        middleware=[Middleware(ApiKeyMiddleware)],
+    )
 
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=port)
